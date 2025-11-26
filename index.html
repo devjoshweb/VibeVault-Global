@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>VibeVault // Audio Library</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            background-color: #000; color: #f5f5f7; font-family: 'Inter', sans-serif;
+            height: 100vh; overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        /* Apple-style Gradient Text */
+        .text-gradient {
+            background: linear-gradient(180deg, #fff 0%, #a1a1aa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(28, 28, 30, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Player Animation */
+        #full-player { transition: all 0.5s cubic-bezier(0.32, 0.72, 0, 1); }
+        .hidden-player { transform: translateY(100%); opacity: 0; visibility: hidden; }
+        .visible-player { transform: translateY(0%); opacity: 1; visibility: visible; }
+        
+        .ambient-bg {
+            position: absolute; inset: 0; background-size: cover; background-position: center;
+            filter: blur(80px) brightness(0.4); transform: scale(1.2); z-index: -1;
+        }
+    </style>
+</head>
+<body class="flex flex-col">
+
+    <!-- HEADER (Navigation/Import) -->
+    <div class="h-16 px-4 flex items-center justify-between z-20 bg-black/80 backdrop-blur-md border-b border-white/5 shrink-0">
+        <div class="flex items-center gap-2">
+            <span class="w-6 h-6 bg-white text-black flex items-center justify-center rounded-md text-xs font-bold italic">V</span>
+            <h1 class="text-lg font-semibold tracking-tight text-gradient">VibeVault</h1>
+        </div>
+        
+        <!-- Import Button (Desktop) -->
+        <div class="hidden md:flex">
+            <input type="url" id="url-desktop" placeholder="Paste Link..." class="bg-white/5 border border-white/10 rounded-l-lg px-3 py-1 text-sm text-white placeholder-zinc-500 w-64 focus:border-cyan-500 outline-none">
+            <button onclick="downloadSound('desktop')" class="bg-cyan-500 text-black px-4 py-1.5 rounded-r-lg font-semibold text-sm hover:bg-cyan-400 transition">
+                Extract
+            </button>
+        </div>
+        
+        <!-- Import Button (Mobile) -->
+        <button onclick="document.getElementById('import-modal').classList.remove('hidden')" class="md:hidden w-8 h-8 bg-white/10 rounded-full flex items-center justify-center text-cyan-400">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+        </button>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- SIDEBAR (Placeholder) -->
+        <div class="w-64 bg-black border-r border-white/5 p-4 flex-col gap-4 hidden lg:flex">
+            <div class="glass-panel p-4 rounded-xl">
+                <h2 class="text-sm font-bold mb-2">Library</h2>
+                <div class="text-xs text-zinc-400 font-mono">100% Secure & Private</div>
+            </div>
+            <a href="https://ko-fi.com/vibevault32013/goal?g=0" target="_blank" class="bg-[#FF5E5B]/20 text-[#FF5E5B] border border-[#FF5E5B]/50 p-3 rounded-xl text-center text-sm font-semibold hover:bg-[#FF5E5B]/30 transition">
+                Fund Launch
+            </a>
+        </div>
+
+        <!-- LIBRARY LIST -->
+        <div class="flex-1 overflow-y-auto p-4 md:p-6 pb-32">
+            <h2 class="text-2xl font-bold mb-6 text-gradient">Your Vibe Vault</h2>
+            
+            <div id="list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="text-center text-zinc-600 col-span-full py-10">Vault is empty. Add a link above.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MINI PLAYER -->
+    <div onclick="openBigPlayer()" class="fixed bottom-0 left-0 right-0 h-20 glass-panel z-30 cursor-pointer p-3 flex items-center justify-between" id="mini-player">
+        <div class="flex items-center gap-3">
+            <img id="mini-art" src="" class="w-12 h-12 rounded-lg bg-zinc-800 object-cover">
+            <div class="min-w-0">
+                <h3 class="font-bold text-sm truncate pr-4 text-white" id="mini-title">Select a Vibe</h3>
+                <p class="text-xs text-zinc-400">Tap to expand</p>
+            </div>
+        </div>
+        <button onclick="event.stopPropagation(); togglePlay()" class="w-10 h-10 bg-white text-black rounded-full flex items-center justify-center">
+            <i id="mini-icon" data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+        </button>
+    </div>
+
+    <!-- FULL SCREEN PLAYER -->
+    <div id="full-player" class="fixed inset-0 z-[100] flex flex-col items-center justify-between hidden-player bg-black/90 backdrop-blur-2xl">
+        <div id="ambient-bg" class="ambient-bg"></div>
+        <div class="absolute inset-0 bg-black/50"></div>
+        
+        <div class="w-full flex justify-between items-center p-4 pt-8 z-10">
+            <button onclick="closeBigPlayer()" class="text-white/70 p-2"><i data-lucide="chevron-down" class="w-6 h-6"></i></button>
+            <span class="text-xs font-mono tracking-widest text-zinc-500 uppercase">Now Playing</span>
+            <div class="w-10"></div>
+        </div>
+
+        <div class="w-full px-8 flex flex-col items-center gap-8 relative z-10 flex-1 justify-center">
+            <div class="relative w-full aspect-square max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-white/10">
+                <img id="big-art" src="" class="w-full h-full object-cover">
+            </div>
+            
+            <div class="text-center w-full space-y-1">
+                <h1 id="big-title" class="text-3xl font-bold truncate text-white px-2">Track Title</h1>
+                <p class="text-cyan-400 text-sm">Vibe Vault Library</p>
+            </div>
+        </div>
+
+        <div class="w-full px-8 flex flex-col gap-8 pb-8 z-10">
+            <div class="w-full bg-white/10 h-1 rounded-full overflow-hidden">
+                <div id="big-bar" class="h-full bg-cyan-400 w-0"></div>
+            </div>
+            
+            <div class="flex items-center justify-center gap-10">
+                <button onclick="prevTrack()" class="text-white/60 hover:text-white"><i data-lucide="skip-back" class="w-8 h-8"></i></button>
+                <button onclick="togglePlay()" class="w-16 h-16 bg-white text-black rounded-full flex items-center justify-center shadow-lg">
+                    <i id="big-icon" data-lucide="play" class="w-6 h-6 fill-current ml-1"></i>
+                </button>
+                <button onclick="nextTrack()" class="text-white/60 hover:text-white"><i data-lucide="skip-forward" class="w-8 h-8"></i></button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- IMPORT MODAL -->
+    <div id="import-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-[101] flex items-center justify-center hidden">
+        <div class="glass-panel p-6 rounded-xl w-full max-w-md">
+            <h3 class="text-lg font-bold mb-4">Add New Sound</h3>
+            <input type="url" id="url-modal" placeholder="Paste TikTok/YouTube Link" class="w-full bg-white/10 border border-white/20 rounded-lg p-3 mb-4 text-white placeholder-zinc-500 focus:border-cyan-500 outline-none text-sm">
+            <div class="flex justify-end gap-3">
+                <button onclick="document.getElementById('import-modal').classList.add('hidden')" class="text-zinc-400 hover:text-white">Cancel</button>
+                <button onclick="downloadSound('modal')" class="bg-cyan-500 text-black px-4 py-2 rounded-lg font-semibold hover:bg-cyan-400 transition">
+                    Extract
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <audio id="audio"></audio>
+
+    <script>
+        // API_BASE will be set by the Railway environment URL
+        const API_BASE = ""; 
+        let tracks = [], idx = 0, looping = true;
+        const audio = document.getElementById('audio');
+
+        lucide.createIcons();
+        check(); setInterval(check, 3000);
+
+        async function check() {
+            try {
+                const res = await fetch(`${API_BASE}/api/library`);
+                if(res.ok) {
+                    const newTracks = await res.json();
+                    if(newTracks.length !== tracks.length) { 
+                        tracks = newTracks; 
+                        render();
+                        if (idx === -1 && tracks.length > 0) {
+                            idx = 0; // Select the first track if none is playing
+                        }
+                    }
+                }
+            } catch(e) { /* Server check failed - ignore */ }
+        }
+
+        function render() {
+            const list = document.getElementById('list');
+            if (tracks.length === 0) {
+                list.innerHTML = `<div class="text-center text-zinc-600 col-span-full py-10">Vault is empty. Add a link above.</div>`;
+                return;
+            }
+
+            list.innerHTML = "";
+            tracks.forEach((t, i) => {
+                const active = i === idx;
+                // FIX: Images are now served correctly by the Railway Python route
+                const img = t.image || 'https://placehold.co/64x64/18181b/999?text=V';
+                
+                list.innerHTML += `
+                    <div onclick="play(${i})" class="group p-3 rounded-xl hover:bg-white/5 transition-all cursor-pointer flex items-center gap-4 ${active ? 'bg-white/10 border border-cyan-500/30' : 'border border-transparent'}">
+                        <img src="${img}" class="w-16 h-16 rounded-lg object-cover bg-zinc-800">
+                        <div class="flex-1 min-w-0">
+                            <div class="font-bold text-base truncate ${active ? 'text-cyan-400' : 'text-zinc-300'}">${t.title}</div>
+                            <div class="text-xs text-zinc-500">Vibe Vault</div>
+                        </div>
+                        ${active ? '<i data-lucide="bar-chart-2" class="w-5 h-5 text-cyan-400 animate-pulse"></i>' : ''}
+                    </div>`;
+            });
+            lucide.createIcons();
+        }
+
+        async function downloadSound(source) {
+            const urlInput = source === 'modal' ? document.getElementById('url-modal') : document.getElementById('url-desktop');
+            const url = urlInput.value;
+            const btn = source === 'modal' ? document.querySelector('#import-modal button:last-child') : document.querySelector('.h-16 button');
+
+            if (!url) return;
+
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>`;
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(`${API_BASE}/api/download`, {
+                    method: 'POST', 
+                    headers: {'Content-Type': 'application/json'}, 
+                    body: JSON.stringify({url})
+                });
+                
+                if(res.ok) {
+                    urlInput.value = ""; 
+                    check();
+                    if (source === 'modal') document.getElementById('import-modal').classList.add('hidden');
+                } else {
+                    const errorData = await res.json();
+                    alert("Extraction Failed: " + (errorData.error || res.statusText));
+                }
+            } catch(e) { 
+                alert("Network error. Check connection."); 
+            }
+
+            btn.innerHTML = source === 'modal' ? 'Extract' : 'Extract'; 
+            btn.disabled = false;
+            lucide.createIcons();
+        }
+
+        function play(i) {
+            idx = i;
+            // FIX: Audio URL now correctly uses the Railway relative path
+            audio.src = tracks[i].url;
+            audio.play();
+            updateUI();
+            document.getElementById('mini-player').classList.remove('opacity-0', 'translate-y-full'); // Ensure mini-player is visible
+        }
+
+        function updateUI() {
+            if (tracks.length === 0) return;
+            const t = tracks[idx];
+            const img = t.image || 'https://placehold.co/64x64/18181b/999?text=V';
+            
+            // Mini Player
+            document.getElementById('mini-title').innerText = t.title;
+            document.getElementById('mini-art').src = img;
+            
+            // Big Player
+            document.getElementById('big-title').innerText = t.title;
+            document.getElementById('big-art').src = img;
+            document.getElementById('ambient-bg').style.backgroundImage = `url('${img}')`;
+
+            // Icons
+            const icon = audio.paused ? 'play' : 'pause';
+            document.getElementById('mini-icon').setAttribute('data-lucide', icon);
+            document.getElementById('big-icon').setAttribute('data-lucide', icon);
+            lucide.createIcons();
+            render();
+        }
+
+        function togglePlay() { audio.paused ? audio.play() : audio.pause(); updateUI(); }
+        function nextTrack() { idx < tracks.length - 1 ? play(idx + 1) : play(0); }
+        function prevTrack() { idx > 0 ? play(idx - 1) : play(tracks.length - 1); } // Loop back to end
+        
+        function openBigPlayer() { document.getElementById('full-player').classList.remove('hidden-player'); document.getElementById('full-player').classList.add('visible-player'); }
+        function closeBigPlayer() { document.getElementById('full-player').classList.remove('visible-player'); document.getElementById('full-player').classList.add('hidden-player'); }
+        
+        audio.onended = () => looping ? (audio.currentTime=0, audio.play()) : nextTrack();
+        audio.ontimeupdate = () => document.getElementById('big-bar').style.width = (audio.currentTime/audio.duration)*100 + "%";
+
+        // Initial setup for mini-player invisibility before first play
+        document.getElementById('mini-player').classList.add('opacity-0', 'translate-y-full');
+    </script>
+</body>
+</html>
